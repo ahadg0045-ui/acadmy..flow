@@ -1,0 +1,15 @@
+# AcademyFlow Cloudflare Worker — D1 binding configuration.
+# The database binding `DB` is the ONLY path to data; the browser never talks to D1.
+# Secrets (AUTH_TOKEN_SECRET, FRONTEND_ORIGIN) are set separately:
+#   wrangler secret put AUTH_TOKEN_SECRET
+#   wrangler secret put FRONTEND_ORIGIN   e.g. https://academyflow.example.com
+# and are never written in this file or in frontend code.
+name = "academyflow-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "academyflow"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID" # from `wrangler d1 create academyflow`
+migrations_dir = "../migrations"
