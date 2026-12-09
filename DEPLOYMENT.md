@@ -2,39 +2,35 @@
 
 Frontend: Vite + React (this repo root). Backend: Cloudflare Worker (`worker/`) with a D1 database.
 
-## 1. Create the D1 database
+## 1. D1 database (already created)
+
+The project uses the existing database **`academyflow-db`** (ID `0c0a3bb5-d264-4424-b28e-6eb5d33a8875`), already bound as `DB` in `worker/wrangler.toml`. Do **not** create another database — all commands below target `academyflow-db`.
+
+## 2. Apply migrations (in order, 0001 → 0005)
 
 ```bash
-wrangler d1 create academyflow
+wrangler d1 execute academyflow-db --remote --file=./migrations/0001_init_d1.sql
+wrangler d1 execute academyflow-db --remote --file=./migrations/0002_fixes.sql
+wrangler d1 execute academyflow-db --remote --file=./migrations/0003_fixes.sql
+wrangler d1 execute academyflow-db --remote --file=./migrations/0004_fixes.sql
+wrangler d1 execute academyflow-db --remote --file=./migrations/0005_fees_archiving.sql
 ```
 
-Copy the returned `database_id` into `worker/wrangler.toml` (replace `REPLACE_WITH_YOUR_D1_DATABASE_ID`).
-
-## 2. Apply migrations (in order, 0001 → 0004)
+Order matters: 0002 alters tables created in 0001; 0003 rebuilds `audit_events` (created in 0002); 0004 adds `staff.token_version`; 0005 creates `monthly_fees` and adds the `archived` columns to `classes`/`class_sections`. Verify:
 
 ```bash
-cd worker
-wrangler d1 execute academyflow --remote --file=./../migrations/0001_init_d1.sql
-wrangler d1 execute academyflow --remote --file=./../migrations/0002_fixes.sql
-wrangler d1 execute academyflow --remote --file=./../migrations/0003_fixes.sql
-wrangler d1 execute academyflow --remote --file=./../migrations/0004_fixes.sql
+wrangler d1 execute academyflow-db --remote --command "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
 ```
 
-Order matters: 0002 alters tables created in 0001; 0003 rebuilds `audit_events` (created in 0002); 0004 adds `staff.token_version`. Verify:
-
-```bash
-wrangler d1 execute academyflow --remote --command "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
-```
-
-Expected tables: `classes`, `class_sections`, `staff`, `students`, `attendance_sessions`, `attendance_records`, `verifications`, `call_jobs`, `call_notes`, `settings`, `audit_events`, `login_throttle` — plus the seeded `settings` row (`SELECT * FROM settings` returns one row).
+Expected tables: `classes`, `class_sections`, `staff`, `students`, `attendance_sessions`, `attendance_records`, `verifications`, `call_jobs`, `call_notes`, `settings`, `audit_events`, `login_throttle`, `monthly_fees` — plus the seeded `settings` row (`SELECT * FROM settings` returns one row).
 
 ## 3. Seed classes and sections
 
 Students require valid class/section IDs. Insert one class per row, then its sections (IDs are arbitrary unique strings):
 
 ```bash
-wrangler d1 execute academyflow --remote --command "INSERT INTO classes (id, name, class_teacher, room) VALUES ('c6', 'Grade 6', 'Teacher Name', 'Room 101')"
-wrangler d1 execute academyflow --remote --command "INSERT INTO class_sections (id, class_id, section) VALUES ('c6a', 'c6', 'A')"
+wrangler d1 execute academyflow-db --remote --command "INSERT INTO classes (id, name, class_teacher, room) VALUES ('c6', 'Grade 6', 'Teacher Name', 'Room 101')"
+wrangler d1 execute academyflow-db --remote --command "INSERT INTO class_sections (id, class_id, section) VALUES ('c6a', 'c6', 'A')"
 ```
 
 Repeat per class/section. (Optionally put these into a `seed.sql` and run it as one file.)
@@ -60,7 +56,7 @@ node --experimental-strip-types -e "import('./worker/src/auth.ts').then(async m 
 then:
 
 ```bash
-wrangler d1 execute academyflow --remote --command "UPDATE staff SET password_hash = '<hash>', token_version = token_version + 1 WHERE email = 'admin@youracademy.com'"
+wrangler d1 execute academyflow-db --remote --command "UPDATE staff SET password_hash = '<hash>', token_version = token_version + 1 WHERE email = 'admin@youracademy.com'"
 ```
 
 Bumping `token_version` signs out every existing session for that account.
