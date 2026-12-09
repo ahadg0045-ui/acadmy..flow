@@ -10,6 +10,6 @@ compatibility_date = "2026-11-01"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "academyflow"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID" # from `wrangler d1 create academyflow`
+database_name = "academyflow-db"
+database_id = "0c0a3bb5-d264-4424-b28e-6eb5d33a8875"
 migrations_dir = "../migrations"
